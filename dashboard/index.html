@@ -1,0 +1,453 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Production Plan Sensitivity Dashboard</title>
+<meta name="description" content="Change prices, resource costs, resource availability and demand for a four-product workshop and watch the optimal LP plan, shadow prices and ranges update.">
+<style>
+  :root {
+    color-scheme: light;
+    --bg: #f6f6f6; --surface: #ffffff; --line: #e2e2e2; --line-strong: #c8c8c8;
+    --ink: #191919; --ink-2: #555555; --ink-3: #777777;
+    --accent: #1f6fd1; --accent-soft: #e8f0fb;
+    --up: #0a7a2a; --down: #b3261e;
+    --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #f2a600;
+    font-family: "Segoe UI", system-ui, -apple-system, Arial, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font-size: 14px; line-height: 1.45; }
+  header { background: var(--surface); border-bottom: 1px solid var(--line); padding: 14px 24px; display: flex; gap: 16px; align-items: baseline; flex-wrap: wrap; }
+  header h1 { font-size: 18px; margin: 0; font-weight: 600; }
+  header p { margin: 0; color: var(--ink-2); font-size: 13px; }
+  main { display: grid; grid-template-columns: 380px 1fr; gap: 16px; padding: 16px 24px 32px; max-width: 1500px; margin: 0 auto; }
+  main > * { min-width: 0; }
+  @media (max-width: 980px) { main { grid-template-columns: 1fr; padding: 12px; } }
+  section.card { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; margin-bottom: 16px; }
+  h2 { font-size: 14px; margin: 0 0 10px; font-weight: 600; }
+  h3 { font-size: 12px; margin: 14px 0 6px; font-weight: 600; color: var(--ink-2); text-transform: uppercase; letter-spacing: .04em; }
+  .presets { display: flex; flex-wrap: wrap; gap: 6px; }
+  button { font: inherit; font-size: 13px; border: 1px solid var(--line-strong); background: var(--surface); color: var(--ink); border-radius: 6px; padding: 5px 10px; cursor: pointer; }
+  button:hover { background: #f0f0f0; }
+  button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  button.primary { border-color: var(--accent); color: var(--accent); }
+  .field { display: grid; grid-template-columns: 1fr 86px; gap: 2px 8px; align-items: center; margin: 6px 0; }
+  .field label { font-size: 13px; }
+  .field .delta { grid-column: 1 / -1; font-size: 11px; color: var(--ink-3); min-height: 0; }
+  .field .delta.changed { color: var(--accent); }
+  .field input[type=range] { grid-column: 1 / -1; width: 100%; accent-color: var(--accent); margin: 0; }
+  input[type=number] { font: inherit; width: 86px; padding: 3px 6px; border: 1px solid var(--line-strong); border-radius: 5px; text-align: right; }
+  details summary { cursor: pointer; font-weight: 600; font-size: 13px; margin: 8px 0; }
+  table { border-collapse: collapse; width: 100%; font-size: 13px; }
+  th, td { padding: 6px 8px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; }
+  th { font-weight: 600; color: var(--ink-2); font-size: 12px; }
+  th:first-child, td:first-child { text-align: left; }
+  td.changed { background: var(--accent-soft); }
+  .usage input { width: 58px; }
+  .kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+  @media (max-width: 1200px) { .kpis { grid-template-columns: repeat(2, 1fr); } }
+  .kpi { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; }
+  .kpi .label { font-size: 12px; color: var(--ink-2); }
+  .kpi .value { font-size: 24px; font-weight: 600; margin-top: 2px; font-variant-numeric: tabular-nums; }
+  .kpi .sub { font-size: 12px; color: var(--ink-3); margin-top: 2px; }
+  .up { color: var(--up); } .down { color: var(--down); }
+  .story { background: var(--surface); border: 1px solid var(--line); border-left: 3px solid var(--accent); border-radius: 8px; padding: 10px 14px; margin: 16px 0; }
+  .story ul { margin: 4px 0 0; padding-left: 18px; }
+  .bar { display: inline-block; width: 90px; height: 8px; background: #ececec; border-radius: 4px; vertical-align: middle; margin-right: 6px; overflow: hidden; }
+  .bar i { display: block; height: 100%; background: #8a8a8a; border-radius: 4px; }
+  .bar i.full { background: var(--accent); }
+  .tag { display: inline-block; font-size: 11px; padding: 1px 6px; border-radius: 10px; border: 1px solid var(--line-strong); color: var(--ink-2); }
+  .tag.bind { border-color: var(--accent); color: var(--accent); }
+  .swatch { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; vertical-align: -1px; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  @media (max-width: 1200px) { .grid2 { grid-template-columns: 1fr; } }
+  .chart-wrap { position: relative; }
+  .chart-wrap svg { width: 100%; height: auto; display: block; }
+  .tooltip { position: absolute; pointer-events: none; background: var(--surface); border: 1px solid var(--line-strong); border-radius: 6px; padding: 6px 8px; font-size: 12px; box-shadow: 0 2px 8px rgba(0,0,0,.08); display: none; white-space: nowrap; }
+  .legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--ink-2); margin: 4px 0 0; }
+  .note { font-size: 12px; color: var(--ink-3); margin: 6px 0 0; }
+  .err { color: var(--down); font-weight: 600; }
+  .scroll { overflow-x: auto; }
+  ol.log { margin: 0; padding-left: 20px; font-size: 12px; color: var(--ink-2); }
+  .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+</style>
+</head>
+<body>
+<header>
+  <h1>Production Plan Sensitivity Dashboard</h1>
+  <p>MATH F212 Optimization, project 26. Four-product furniture workshop, one week. Illustrative data. Every change re-solves the LP with a two-phase simplex written for this project.</p>
+</header>
+<main>
+  <aside>
+    <section class="card">
+      <h2>What-if presets</h2>
+      <div class="presets" id="presets"></div>
+      <p class="note">Each preset starts from the base data. Change any value below to combine effects.</p>
+    </section>
+    <section class="card" id="inputs">
+      <h2>Model inputs</h2>
+      <h3>Selling price, which sets each product's profit (AED per unit)</h3><div id="in-price"></div>
+      <h3>Resource available per week</h3><div id="in-available"></div>
+      <h3>Resource cost (AED per unit of resource)</h3><div id="in-cost"></div>
+      <h3>Demand (units per week)</h3><div id="in-demand"></div>
+      <details>
+        <summary>Resource used per unit made</summary>
+        <div class="scroll"><table class="usage" id="in-usage"></table></div>
+      </details>
+    </section>
+  </aside>
+
+  <div>
+    <div class="kpis" id="kpis"></div>
+    <div class="story" id="story" aria-live="polite"></div>
+
+    <section class="card">
+      <h2>Optimal plan</h2>
+      <div class="scroll"><table id="plan"></table></div>
+      <p class="note">Reduced cost: how much weekly profit falls for each unit of a product that is not in the plan but is forced in. The unit-profit range is how far that product's profit per unit can move before the plan's mix changes (other data fixed).</p>
+    </section>
+
+    <section class="card">
+      <h2>Constraints, bottlenecks and shadow prices</h2>
+      <div class="scroll"><table id="cons"></table></div>
+      <p class="note">Shadow price: extra weekly profit from one more unit of the right-hand side, valid while it stays inside the range shown. The resource cost is already in the unit profits, so a carpentry shadow price of 37.83 means an extra hour is worth 37.83 AED above its normal 30 AED cost.</p>
+    </section>
+
+    <section class="card">
+      <h2>Sweep one parameter</h2>
+      <label for="sweep-param">Parameter</label>
+      <select id="sweep-param"></select>
+      <div class="grid2" style="margin-top:10px">
+        <div class="chart-wrap" id="chart-z"></div>
+        <div class="chart-wrap" id="chart-x"></div>
+      </div>
+      <div class="legend" id="legend-x"></div>
+      <p class="note">Each point is a full re-solve. Hover a chart (or focus it and use the arrow keys) to read the plan at that value. Kinks in the profit line are where the optimal basis changes; the slope between kinks is the shadow price.</p>
+    </section>
+
+    <section class="card">
+      <h2>Optimal plan versus simple rules</h2>
+      <div class="scroll"><table id="compare"></table></div>
+      <p class="note">All rules start from the contract minimums and only make whole units. Gaps are measured against the best whole-unit plan (branch and bound).</p>
+    </section>
+
+    <section class="card">
+      <details>
+        <summary>Simplex pivots for the current data</summary>
+        <ol class="log" id="log"></ol>
+      </details>
+    </section>
+  </div>
+</main>
+
+<script src="solver.js"></script>
+<script>
+"use strict";
+const PRODUCTS = ["Chair", "Table", "Bookshelf", "Desk"];
+const RESOURCES = ["Carpentry hours", "Finishing hours", "Wood (board-ft)", "Machine hours"];
+const UNIT = { "Carpentry hours": "h", "Finishing hours": "h", "Wood (board-ft)": "bd-ft", "Machine hours": "h" };
+const COLORS = ["var(--s1)", "var(--s2)", "var(--s3)", "var(--s4)"];
+const BASE = {
+  price: { Chair: 190, Table: 470, Bookshelf: 430, Desk: 680 },
+  usage: {
+    "Carpentry hours": { Chair: 1.5, Table: 4, Bookshelf: 2, Desk: 6 },
+    "Finishing hours": { Chair: 1, Table: 2, Bookshelf: 3, Desk: 3 },
+    "Wood (board-ft)": { Chair: 6, Table: 15, Bookshelf: 22, Desk: 20 },
+    "Machine hours": { Chair: 0.5, Table: 1, Bookshelf: 1.5, Desk: 2 }
+  },
+  available: { "Carpentry hours": 280, "Finishing hours": 200, "Wood (board-ft)": 1400, "Machine hours": 150 },
+  cost: { "Carpentry hours": 30, "Finishing hours": 25, "Wood (board-ft)": 6, "Machine hours": 20 },
+  max_demand: { Chair: 100, Table: 40, Bookshelf: 40, Desk: 40 },
+  min_demand: { Chair: 0, Table: 10, Bookshelf: 0, Desk: 5 }
+};
+const clone = o => JSON.parse(JSON.stringify(o));
+let D = clone(BASE);
+
+const PRESETS = [
+  ["Base data", d => d],
+  ["Carpentry +10%", d => { d.available["Carpentry hours"] = 308; return d; }],
+  ["All labour +10%", d => { d.available["Carpentry hours"] = 308; d.available["Finishing hours"] = 220; return d; }],
+  ["Chair profit -10", d => { d.price.Chair = 180; return d; }],
+  ["Wood cost +25%", d => { d.cost["Wood (board-ft)"] = 7.5; return d; }],
+  ["Table demand 25", d => { d.max_demand.Table = 25; return d; }],
+  ["No desk contract", d => { d.min_demand.Desk = 0; return d; }],
+  ["Desk contract 15", d => { d.min_demand.Desk = 15; return d; }],
+  ["Machine hours -30", d => { d.available["Machine hours"] = 120; return d; }]
+];
+
+// ---------------------------------------------------------------- model
+const unitCost = (d, p) => RESOURCES.reduce((s, r) => s + d.usage[r][p] * d.cost[r], 0);
+const unitProfit = (d, p) => d.price[p] - unitCost(d, p);
+function buildLP(d) {
+  const A = [], senses = [], b = [], conNames = [], kinds = [];
+  RESOURCES.forEach(r => { A.push(PRODUCTS.map(p => d.usage[r][p])); senses.push("<="); b.push(d.available[r]); conNames.push(r); kinds.push("resource"); });
+  PRODUCTS.forEach((p, j) => { A.push(PRODUCTS.map((_, k) => +(j === k))); senses.push("<="); b.push(d.max_demand[p]); conNames.push("Demand cap " + p); kinds.push("cap"); });
+  PRODUCTS.forEach((p, j) => { if (d.min_demand[p] > 0) { A.push(PRODUCTS.map((_, k) => +(j === k))); senses.push(">="); b.push(d.min_demand[p]); conNames.push("Contract " + p); kinds.push("contract"); } });
+  return { c: PRODUCTS.map(p => unitProfit(d, p)), A, senses, b, maximize: true, varNames: PRODUCTS.slice(), conNames, kinds };
+}
+function resourceUse(d, x) { const u = {}; RESOURCES.forEach(r => u[r] = PRODUCTS.reduce((s, p, j) => s + d.usage[r][p] * x[j], 0)); return u; }
+function profitOf(d, x) { return PRODUCTS.reduce((s, p, j) => s + unitProfit(d, p) * x[j], 0); }
+function feasible(d, x) {
+  const u = resourceUse(d, x);
+  return RESOURCES.every(r => u[r] <= d.available[r] + 1e-9) && PRODUCTS.every((p, j) => x[j] <= d.max_demand[p] + 1e-9 && x[j] >= d.min_demand[p] - 1e-9);
+}
+function fill(d, order) {
+  const x = PRODUCTS.map(p => d.min_demand[p]);
+  if (!feasible(d, x)) return null;
+  const left = {}; const u = resourceUse(d, x);
+  RESOURCES.forEach(r => left[r] = d.available[r] - u[r]);
+  for (const p of order) {
+    const j = PRODUCTS.indexOf(p);
+    let room = d.max_demand[p] - x[j];
+    RESOURCES.forEach(r => { if (d.usage[r][p] > 0) room = Math.min(room, left[r] / d.usage[r][p]); });
+    const add = Math.max(0, Math.floor(room + 1e-9));
+    x[j] += add;
+    RESOURCES.forEach(r => left[r] -= d.usage[r][p] * add);
+  }
+  return x;
+}
+function heuristics(d) {
+  const pr = {}; PRODUCTS.forEach(p => pr[p] = unitProfit(d, p));
+  const out = [];
+  out.push(["Greedy: highest profit per unit first", fill(d, PRODUCTS.slice().sort((a, b) => pr[b] - pr[a]))]);
+  out.push(["Greedy: highest profit margin (%) first", fill(d, PRODUCTS.slice().sort((a, b) => pr[b] / d.price[b] - pr[a] / d.price[a]))]);
+  let best = null;
+  for (let k = 0; k <= 1000; k++) {
+    const t = k / 1000;
+    const x = PRODUCTS.map(p => Math.max(d.min_demand[p], Math.floor(t * d.max_demand[p] + 1e-9)));
+    if (feasible(d, x)) best = x;
+  }
+  out.push(["Same share of every demand cap", best]);
+  return out;
+}
+
+// ---------------------------------------------------------------- formatting
+const f2 = v => v === null || v === undefined ? "-" : (Math.abs(v) < 5e-10 ? 0 : v).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const f0 = v => v.toLocaleString("en-US", { maximumFractionDigits: 0 });
+const fu = v => { const r = Math.round(v * 100) / 100; return Number.isInteger(r) ? String(r) : r.toFixed(2); };
+const aed = v => "AED " + f2(v);
+const signed = v => (v > 0 ? "+" : v < 0 ? "−" : "±") + f2(Math.abs(v));
+const range = (lo, hi) => `${lo === null ? "−∞" : f2(lo)} to ${hi === null ? "+∞" : f2(hi)}`;
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+// ---------------------------------------------------------------- inputs
+const FIELDS = [];
+function field(container, label, get, set, base, min, max, step, unit, info) {
+  const id = "f" + FIELDS.length;
+  const el = document.createElement("div");
+  el.className = "field";
+  el.innerHTML = `<label for="${id}">${esc(label)}</label><input type="number" id="${id}" min="${min}" max="${max}" step="${step}">
+    <input type="range" aria-label="${esc(label)} slider" min="${min}" max="${max}" step="${step}"><div class="delta"></div>`;
+  container.appendChild(el);
+  const num = el.querySelector("input[type=number]"), rng = el.querySelector("input[type=range]"), delta = el.querySelector(".delta");
+  const sync = () => {
+    const v = get(); num.value = v; rng.value = v;
+    const ch = Math.abs(v - base) > 1e-9;
+    delta.className = "delta" + (ch ? " changed" : "");
+    const extra = info ? info() : "";
+    delta.textContent = ch ? `base ${fu(base)}${unit ? " " + unit : ""} · now ${v > base ? "+" : ""}${fu(v - base)} (${v > base ? "+" : ""}${base ? ((v - base) / base * 100).toFixed(1) : "∞"}%)` : "";
+    if (extra) delta.textContent = extra + (delta.textContent ? " · " + delta.textContent : "");
+  };
+  const onInput = src => () => { const v = parseFloat(src.value); if (!isNaN(v) && v >= 0) { set(v); update(); } };
+  num.addEventListener("change", onInput(num));
+  rng.addEventListener("input", onInput(rng));
+  FIELDS.push(sync);
+}
+function buildInputs() {
+  PRODUCTS.forEach(p => field(document.getElementById("in-price"), p, () => D.price[p], v => D.price[p] = v, BASE.price[p], 0, BASE.price[p] * 2, 1, "AED",
+    () => `unit profit ${f2(unitProfit(D, p))} AED (base ${f2(unitProfit(BASE, p))})`));
+  RESOURCES.forEach(r => field(document.getElementById("in-available"), `${r}`, () => D.available[r], v => D.available[r] = v, BASE.available[r], 0, BASE.available[r] * 2, r.startsWith("Wood") ? 10 : 1, UNIT[r]));
+  RESOURCES.forEach(r => field(document.getElementById("in-cost"), `${r}`, () => D.cost[r], v => D.cost[r] = v, BASE.cost[r], 0, BASE.cost[r] * 3, r.startsWith("Wood") ? 0.25 : 1, "AED"));
+  PRODUCTS.forEach(p => {
+    field(document.getElementById("in-demand"), `${p}: market maximum`, () => D.max_demand[p], v => D.max_demand[p] = v, BASE.max_demand[p], 0, 200, 1, "units");
+    field(document.getElementById("in-demand"), `${p}: contract minimum`, () => D.min_demand[p], v => D.min_demand[p] = v, BASE.min_demand[p], 0, 60, 1, "units");
+  });
+  const t = document.getElementById("in-usage");
+  t.innerHTML = `<tr><th>Resource</th>${PRODUCTS.map(p => `<th>${p}</th>`).join("")}</tr>` + RESOURCES.map((r, i) =>
+    `<tr><td>${esc(r)}</td>${PRODUCTS.map((p, j) => `<td><input type="number" min="0" step="0.5" aria-label="${esc(r)} per ${p}" data-r="${i}" data-p="${j}"></td>`).join("")}</tr>`).join("");
+  t.querySelectorAll("input").forEach(inp => {
+    const r = RESOURCES[inp.dataset.r], p = PRODUCTS[inp.dataset.p];
+    inp.addEventListener("change", () => { const v = parseFloat(inp.value); if (!isNaN(v) && v >= 0) { D.usage[r][p] = v; update(); } });
+    FIELDS.push(() => { inp.value = D.usage[r][p]; inp.parentElement.classList.toggle("changed", D.usage[r][p] !== BASE.usage[r][p]); });
+  });
+  const pr = document.getElementById("presets");
+  PRESETS.forEach(([name, fn], i) => {
+    const bt = document.createElement("button");
+    bt.textContent = name;
+    if (i === 0) bt.className = "primary";
+    bt.addEventListener("click", () => { D = fn(clone(BASE)); update(); });
+    pr.appendChild(bt);
+  });
+}
+
+// ---------------------------------------------------------------- render
+const BASE_LP = buildLP(BASE);
+const BASE_RES = LPSolver.solve(BASE_LP);
+const BASE_INT = LPSolver.branchAndBound(BASE_LP);
+
+function update() {
+  FIELDS.forEach(s => s());
+  const lp = buildLP(D);
+  const res = LPSolver.solve(lp, { log: true });
+  const kp = document.getElementById("kpis");
+  if (res.status !== "optimal") {
+    const why = res.status === "infeasible"
+      ? "No plan meets every constraint. Usually a contract minimum needs more of a resource than is available."
+      : "Profit can grow without limit; a product has positive profit and nothing caps it.";
+    kp.innerHTML = `<div class="kpi" style="grid-column:1/-1"><div class="label">Status</div><div class="value err">${res.status}</div><div class="sub">${why}</div></div>`;
+    ["story", "plan", "cons", "compare", "log"].forEach(id => document.getElementById(id).innerHTML = "");
+    drawSweep();
+    return;
+  }
+  const s = res.sensitivity;
+  const bb = LPSolver.branchAndBound(lp);
+  const resCons = s.constraints.filter((c, i) => lp.kinds[i] === "resource");
+  const bottleneck = resCons.slice().sort((a, b) => b.shadowPrice - a.shadowPrice)[0];
+  const dz = res.z - BASE_RES.z;
+  kp.innerHTML = `
+    <div class="kpi"><div class="label">Weekly profit, LP optimum</div><div class="value">${aed(res.z)}</div>
+      <div class="sub ${dz > 1e-9 ? "up" : dz < -1e-9 ? "down" : ""}">${Math.abs(dz) < 1e-9 ? "same as base" : signed(dz) + " vs base"}</div></div>
+    <div class="kpi"><div class="label">Weekly profit, whole units</div><div class="value">${bb.z === null ? "-" : aed(bb.z)}</div>
+      <div class="sub">branch and bound, ${bb.nodes} LPs solved</div></div>
+    <div class="kpi"><div class="label">Main bottleneck</div><div class="value" style="font-size:18px">${bottleneck.shadowPrice > 1e-9 ? esc(bottleneck.name) : "none"}</div>
+      <div class="sub">${bottleneck.shadowPrice > 1e-9 ? `one more ${UNIT[bottleneck.name]} is worth ${aed(bottleneck.shadowPrice)}` : "no resource limits profit"}</div></div>
+    <div class="kpi"><div class="label">Solver</div><div class="value" style="font-size:18px">${res.pivots} pivots</div>
+      <div class="sub">${s.degenerate ? "degenerate optimum: shadow prices may not be unique" : "non-degenerate optimum"}</div></div>`;
+
+  // story
+  const items = [];
+  const changedProducts = PRODUCTS.filter((p, j) => Math.abs(res.x[j] - BASE_RES.x[j]) > 1e-6);
+  if (changedProducts.length) items.push("The mix changed for " + changedProducts.map(p => `${p} (${fu(BASE_RES.x[PRODUCTS.indexOf(p)])} → ${fu(res.x[PRODUCTS.indexOf(p)])})`).join(", ") + ".");
+  else items.push("The optimal mix is the same as for the base data.");
+  const binding = s.constraints.filter(c => c.binding).map(c => c.name);
+  items.push("Binding constraints: " + (binding.length ? binding.join(", ") : "none") + ".");
+  const notMade = s.variables.filter(v => v.value < 1e-9);
+  if (notMade.length) items.push(notMade.map(v => `${v.name} is not made; its unit profit would have to rise above ${aed(v.upper)} to enter the plan`).join("; ") + ".");
+  const atMin = s.constraints.filter(c => c.sense === ">=" && c.binding);
+  atMin.forEach(c => items.push(`${c.name} is binding: each extra unit it requires changes profit by ${signed(c.shadowPrice)} AED.`));
+  if (bottleneck.shadowPrice > 1e-9) items.push(`${bottleneck.name}: the shadow price of ${aed(bottleneck.shadowPrice)} per ${UNIT[bottleneck.name]} holds from ${range(bottleneck.lower, bottleneck.upper)} ${UNIT[bottleneck.name]}.`);
+  document.getElementById("story").innerHTML = "<strong>What the model says</strong><ul>" + items.map(t => `<li>${esc(t)}</li>`).join("") + "</ul>";
+
+  // plan table
+  document.getElementById("plan").innerHTML = `<tr><th>Product</th><th>Base plan</th><th>LP plan</th><th>Whole-unit plan</th><th>Unit profit (AED)</th><th>Reduced cost</th><th>Unit-profit range keeping the mix</th></tr>` +
+    s.variables.map((v, j) => `<tr><td><span class="swatch" style="background:${COLORS[j]}"></span>${v.name}</td>
+      <td>${fu(BASE_RES.x[j])}</td><td class="${Math.abs(v.value - BASE_RES.x[j]) > 1e-6 ? "changed" : ""}">${fu(v.value)}</td>
+      <td>${bb.x ? bb.x[j] : "-"}</td><td>${f2(lp.c[j])}</td><td>${f2(v.reducedCost)}</td><td>${range(v.lower, v.upper)}</td></tr>`).join("") +
+    `<tr><td><strong>Total profit</strong></td><td>${f2(BASE_RES.z)}</td><td><strong>${f2(res.z)}</strong></td><td>${bb.z === null ? "-" : f2(bb.z)}</td><td></td><td></td><td></td></tr>`;
+
+  // constraints table
+  document.getElementById("cons").innerHTML = `<tr><th>Constraint</th><th>Used / limit</th><th>Slack</th><th>Status</th><th>Shadow price (AED)</th><th>Range where the price holds</th></tr>` +
+    s.constraints.map((c, i) => {
+      const pct = c.rhs > 0 ? Math.min(100, c.lhs / c.rhs * 100) : 0;
+      const bar = lp.kinds[i] === "resource" ? `<span class="bar" aria-hidden="true"><i class="${c.binding ? "full" : ""}" style="width:${pct}%"></i></span>` : "";
+      return `<tr><td>${esc(c.name)}</td><td>${bar}${fu(c.lhs)} ${c.sense} ${fu(c.rhs)}</td><td>${fu(c.slack)}</td>
+        <td><span class="tag ${c.binding ? "bind" : ""}">${c.binding ? "binding" : "slack"}</span></td>
+        <td>${f2(c.shadowPrice)}</td><td>${range(c.lower, c.upper)}</td></tr>`;
+    }).join("");
+
+  // comparison
+  const rows = [["Best whole-unit plan (branch and bound)", bb.x, true], ["LP optimum rounded down", res.x.map(v => Math.floor(v + 1e-9)), false]]
+    .concat(heuristics(D).map(([n, x]) => [n, x, false]));
+  document.getElementById("compare").innerHTML = `<tr><th>Plan</th>${PRODUCTS.map(p => `<th>${p}</th>`).join("")}<th>Profit (AED)</th><th>Gap</th></tr>` +
+    rows.map(([n, x, best]) => {
+      if (!x) return `<tr><td>${esc(n)}</td><td colspan="${PRODUCTS.length + 2}">no feasible plan</td></tr>`;
+      const ok = feasible(D, x);
+      const z = profitOf(D, x);
+      const gap = bb.z ? (bb.z - z) / bb.z * 100 : 0;
+      return `<tr><td>${best ? "<strong>" + esc(n) + "</strong>" : esc(n)}</td>${x.map(v => `<td>${v}</td>`).join("")}<td>${ok ? f2(z) : "infeasible"}</td><td>${ok ? (best ? "-" : gap.toFixed(2) + "%") : ""}</td></tr>`;
+    }).join("");
+
+  // log
+  document.getElementById("log").innerHTML = res.log.map(l => `<li>Phase ${l.phase}: ${esc(l.entering)} enters, ${esc(l.leaving)} leaves (pivot ${fu(l.pivot)}, step ${fu(l.ratio)}${l.degenerate ? ", degenerate" : ""}) → ${l.phase === 1 ? "sum of artificials " + fu(-l.objective) : "profit " + f2(l.objective)}</li>`).join("");
+  drawSweep();
+}
+
+// ---------------------------------------------------------------- sweep charts
+const SWEEPS = [];
+RESOURCES.forEach(r => SWEEPS.push({ label: `${r} available`, get: d => d.available[r], set: (d, v) => d.available[r] = v, lo: 0.5, hi: 1.6 }));
+PRODUCTS.forEach(p => SWEEPS.push({ label: `${p} price`, get: d => d.price[p], set: (d, v) => d.price[p] = v, lo: 0.75, hi: 1.25 }));
+RESOURCES.forEach(r => SWEEPS.push({ label: `${r} cost`, get: d => d.cost[r], set: (d, v) => d.cost[r] = v, lo: 0, hi: 2 }));
+PRODUCTS.forEach(p => SWEEPS.push({ label: `${p} market maximum`, get: d => d.max_demand[p], set: (d, v) => d.max_demand[p] = v, lo: 0, hi: 2 }));
+PRODUCTS.forEach(p => SWEEPS.push({ label: `${p} contract minimum`, get: d => d.min_demand[p], set: (d, v) => d.min_demand[p] = v, abs: [0, 40] }));
+
+function drawSweep() {
+  const sel = document.getElementById("sweep-param");
+  const sw = SWEEPS[+sel.value || 0];
+  const cur = sw.get(D);
+  const baseV = sw.get(BASE) || 1;
+  const [a, b] = sw.abs || [baseV * sw.lo, baseV * sw.hi];
+  const pts = [];
+  const K = 80;
+  for (let k = 0; k <= K; k++) {
+    const v = a + (b - a) * k / K;
+    const d = clone(D); sw.set(d, v);
+    const r = LPSolver.solve(buildLP(d), { sensitivity: false });
+    pts.push({ v, z: r.status === "optimal" ? r.z : null, x: r.status === "optimal" ? r.x : null, status: r.status });
+  }
+  chart(document.getElementById("chart-z"), pts, [{ name: "Optimal profit", color: "var(--s1)", get: p => p.z }], sw.label, "Weekly profit (AED)", cur, "Optimal weekly profit");
+  chart(document.getElementById("chart-x"), pts, PRODUCTS.map((p, j) => ({ name: p, color: COLORS[j], get: q => q.x ? q.x[j] : null })), sw.label, "Units in the plan", cur, "Optimal units of each product");
+  document.getElementById("legend-x").innerHTML = PRODUCTS.map((p, j) => `<span><span class="swatch" style="background:${COLORS[j]}"></span>${p}</span>`).join("") + `<span>Dashed line: current value</span>`;
+}
+
+function chart(wrap, pts, series, xlab, ylab, cur, title) {
+  const W = 520, H = 280, L = 62, R = 16, T = 26, B = 44;
+  const xs = pts.map(p => p.v);
+  const ys = [];
+  series.forEach(s => pts.forEach(p => { const y = s.get(p); if (y !== null) ys.push(y); }));
+  const x0 = xs[0], x1 = xs[xs.length - 1];
+  let y0 = Math.min(0, ...ys), y1 = Math.max(...ys, 1);
+  y1 = y1 + (y1 - y0) * 0.06;
+  const X = v => L + (v - x0) / (x1 - x0 || 1) * (W - L - R);
+  const Y = v => H - B - (v - y0) / (y1 - y0 || 1) * (H - T - B);
+  const ticks = (lo, hi, n) => { const span = hi - lo || 1; let st = Math.pow(10, Math.floor(Math.log10(span / n))); for (const m of [1, 2, 2.5, 5, 10]) if (span / (st * m) <= n) { st *= m; break; } const out = []; for (let t = Math.ceil(lo / st) * st; t <= hi + 1e-9; t += st) out.push(+t.toFixed(6)); return out; };
+  let svg = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(title)} against ${esc(xlab)}" tabindex="0" font-size="11" font-family="Segoe UI, Arial, sans-serif">`;
+  svg += `<text x="${L}" y="14" font-size="12" font-weight="600" fill="#191919">${esc(title)}</text>`;
+  ticks(y0, y1, 5).forEach(t => { svg += `<line x1="${L}" x2="${W - R}" y1="${Y(t)}" y2="${Y(t)}" stroke="#e6e6e6"/><text x="${L - 6}" y="${Y(t) + 4}" text-anchor="end" fill="#666">${f0(t)}</text>`; });
+  ticks(x0, x1, 6).forEach(t => { svg += `<text x="${X(t)}" y="${H - B + 16}" text-anchor="middle" fill="#666">${fu(t)}</text>`; });
+  svg += `<line x1="${L}" x2="${W - R}" y1="${H - B}" y2="${H - B}" stroke="#999"/>`;
+  svg += `<text x="${(L + W - R) / 2}" y="${H - 6}" text-anchor="middle" fill="#666">${esc(xlab)}</text>`;
+  svg += `<text transform="translate(14,${(T + H - B) / 2}) rotate(-90)" text-anchor="middle" fill="#666">${esc(ylab)}</text>`;
+  // infeasible stretches
+  pts.forEach((p, i) => { if (p.status !== "optimal" && i < pts.length - 1) svg += `<rect x="${X(p.v)}" y="${T}" width="${X(pts[i + 1].v) - X(p.v)}" height="${H - T - B}" fill="#f3e3e1"/>`; });
+  if (pts.some(p => p.status !== "optimal")) svg += `<text x="${W - R}" y="${T + 12}" text-anchor="end" fill="#b3261e">shaded: no feasible plan</text>`;
+  series.forEach(s => {
+    let d = "", pen = false;
+    pts.forEach(p => { const y = s.get(p); if (y === null) { pen = false; return; } d += (pen ? "L" : "M") + X(p.v).toFixed(1) + "," + Y(y).toFixed(1); pen = true; });
+    svg += `<path d="${d}" fill="none" stroke="${s.color}" stroke-width="2" stroke-linejoin="round"/>`;
+  });
+  if (cur >= x0 && cur <= x1) svg += `<line x1="${X(cur)}" x2="${X(cur)}" y1="${T}" y2="${H - B}" stroke="#555" stroke-dasharray="4 3"/>`;
+  svg += `<line class="cross" x1="0" x2="0" y1="${T}" y2="${H - B}" stroke="#191919" stroke-width="1" visibility="hidden"/>`;
+  series.forEach((s, k) => { svg += `<circle class="dot" data-k="${k}" r="4" fill="${s.color}" stroke="#fff" stroke-width="2" visibility="hidden"/>`; });
+  svg += `<rect class="hit" x="${L}" y="${T}" width="${W - L - R}" height="${H - T - B}" fill="transparent"/></svg><div class="tooltip"></div>`;
+  wrap.innerHTML = svg;
+  const el = wrap.querySelector("svg"), tip = wrap.querySelector(".tooltip"), cross = wrap.querySelector(".cross");
+  let idx = pts.findIndex(p => p.v >= cur);
+  const show = i => {
+    i = Math.max(0, Math.min(pts.length - 1, i)); idx = i;
+    const p = pts[i];
+    cross.setAttribute("x1", X(p.v)); cross.setAttribute("x2", X(p.v)); cross.setAttribute("visibility", "visible");
+    wrap.querySelectorAll(".dot").forEach(c => { const y = series[+c.dataset.k].get(p); if (y === null) { c.setAttribute("visibility", "hidden"); return; } c.setAttribute("cx", X(p.v)); c.setAttribute("cy", Y(y)); c.setAttribute("visibility", "visible"); });
+    tip.innerHTML = `<strong>${esc(xlab)} = ${fu(p.v)}</strong><br>` + (p.status !== "optimal" ? p.status : `profit ${aed(p.z)}<br>` + PRODUCTS.map((q, j) => `${q} ${fu(p.x[j])}`).join(" · "));
+    tip.style.display = "block";
+    const box = el.getBoundingClientRect(), sc = box.width / W;
+    let left = X(p.v) * sc + 12;
+    if (left + tip.offsetWidth > box.width) left = X(p.v) * sc - tip.offsetWidth - 12;
+    tip.style.left = left + "px"; tip.style.top = (T * sc + 4) + "px";
+  };
+  const hide = () => { tip.style.display = "none"; cross.setAttribute("visibility", "hidden"); wrap.querySelectorAll(".dot").forEach(c => c.setAttribute("visibility", "hidden")); };
+  el.addEventListener("mousemove", e => { const box = el.getBoundingClientRect(); const v = x0 + ((e.clientX - box.left) / box.width * W - L) / (W - L - R) * (x1 - x0); let best = 0; pts.forEach((p, i) => { if (Math.abs(p.v - v) < Math.abs(pts[best].v - v)) best = i; }); show(best); });
+  el.addEventListener("mouseleave", hide);
+  el.addEventListener("focus", () => show(idx < 0 ? 0 : idx));
+  el.addEventListener("blur", hide);
+  el.addEventListener("keydown", e => { if (e.key === "ArrowRight") { show(idx + 1); e.preventDefault(); } if (e.key === "ArrowLeft") { show(idx - 1); e.preventDefault(); } });
+}
+
+// ---------------------------------------------------------------- start
+const sel = document.getElementById("sweep-param");
+SWEEPS.forEach((s, i) => { const o = document.createElement("option"); o.value = i; o.textContent = s.label; sel.appendChild(o); });
+sel.addEventListener("change", drawSweep);
+buildInputs();
+update();
+</script>
+</body>
+</html>
