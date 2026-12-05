@@ -1,0 +1,99 @@
+<style>
+  /* Landing section placed above the dashboard. Same greys and blue as the dashboard, scoped under .lp */
+  .lp { background: #ffffff; border-bottom: 1px solid var(--line); font-size: 16px; line-height: 1.55; color: var(--ink); }
+  .lp * { box-sizing: border-box; min-width: 0; }
+  .lp .wrap { max-width: 1120px; margin: 0 auto; padding: clamp(28px, 4vw, 56px) max(4vw, 16px); }
+  .lp .course { font-size: 14px; color: var(--ink-2); margin: 0 0 14px; }
+  .lp h1 { font-size: clamp(28px, 4vw, 42px); line-height: 1.1; margin: 0 0 14px; font-weight: 650; text-wrap: balance; max-width: 22ch; }
+  .lp .lead { font-size: 17px; max-width: 66ch; margin: 0 0 22px; color: #2a2a2a; }
+  .lp .cta { display: inline-block; background: var(--accent); color: #fff; text-decoration: none; font-weight: 600; font-size: 16px; padding: 12px 20px; border-radius: 8px; min-height: 44px; }
+  .lp .cta:hover { background: #1a5fb4; }
+  .lp .cta:focus-visible, .lp a:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+  .lp .top { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: clamp(24px, 4vw, 48px); align-items: start; }
+  .lp .fig { background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 18px 20px; }
+  .lp .fig h2 { font-size: 15px; margin: 0 0 4px; font-weight: 600; }
+  .lp .fig .sub { font-size: 13px; color: var(--ink-3); margin: 0 0 14px; }
+  .lp .row { display: grid; grid-template-columns: 8.5em minmax(0, 1fr) 7.2em; gap: 10px; align-items: center; margin: 9px 0; font-size: 14px; }
+  .lp .track { height: 14px; background: #e4e4e4; border-radius: 7px; overflow: hidden; }
+  .lp .track i { display: block; height: 100%; background: var(--accent); border-radius: 7px; }
+  .lp .track i.slack { background: #9a9a9a; }
+  .lp .row .v { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--ink-2); font-size: 13px; }
+  .lp .plan { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-top: 16px; text-align: center; }
+  .lp .plan div { background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 8px 4px; }
+  .lp .plan b { display: block; font-size: 20px; font-variant-numeric: tabular-nums; }
+  .lp .plan span { font-size: 12px; color: var(--ink-2); }
+  .lp .kfig { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin: clamp(28px, 4vw, 44px) 0 0; }
+  .lp .k { border-top: 2px solid var(--ink); padding-top: 10px; }
+  .lp .k b { display: block; font-size: clamp(22px, 2.4vw, 28px); font-weight: 650; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .lp .k span { font-size: 14px; color: var(--ink-2); }
+  .lp .cols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(20px, 3vw, 40px); margin-top: clamp(32px, 4vw, 52px); }
+  .lp h3 { font-size: 17px; margin: 0 0 8px; font-weight: 650; text-transform: none; letter-spacing: 0; color: var(--ink); }
+  .lp .cols p, .lp .cols li { font-size: 15px; color: #333; }
+  .lp .cols p { margin: 0 0 8px; }
+  .lp ol, .lp ul { margin: 0; padding-left: 20px; }
+  .lp li { margin: 0 0 6px; }
+  .lp .lp-note { font-size: 13px; color: var(--ink-3); margin: 28px 0 0; }
+  .lp-jump { display: block; text-align: center; padding: 10px; font-size: 14px; color: var(--ink-2); background: var(--bg); }
+  @media (max-width: 900px) { .lp .top, .lp .cols { grid-template-columns: 1fr; } .lp .kfig { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (max-width: 420px) { .lp .fig { padding: 16px 14px; } .lp .row { grid-template-columns: 5.4em minmax(0, 1fr) auto; font-size: 13px; } .lp .row .v { font-size: 12px; } .lp .plan { gap: 6px; } .lp .plan b { font-size: 17px; } .lp .plan span { font-size: 11px; } }
+</style>
+<section class="lp" aria-labelledby="lp-title">
+  <div class="wrap">
+    <p class="course">MATH F212 Optimization, Project 26: Sensitivity Analysis Dashboard. Mohammad Uzair Khan (2023A7PS0125U) and Tanay Sinha (2023A7PS0308U), BITS Pilani, Dubai Campus.</p>
+    <div class="top">
+      <div>
+        <h1 id="lp-title">How far can the numbers move before the best plan changes?</h1>
+        <p class="lead">A furniture workshop makes chairs, tables, bookshelves and desks, and has only so many carpentry hours, finishing hours, wood and machine hours each week. We write this as a linear program and solve it with a two-phase simplex method we coded ourselves. The dashboard below lets you change any price, cost, resource limit or demand. Every change re-solves the model, so you can see at once how the best plan, the profit and the shadow prices respond.</p>
+        <a class="cta" href="#dashboard">Open the dashboard</a>
+      </div>
+      <figure class="fig" style="margin:0" aria-label="Resource use in the optimal plan">
+        <h2>The optimal weekly plan uses up three of the four resources</h2>
+        <p class="sub">Base data. A full bar means the resource is a bottleneck.</p>
+        <div class="row"><span>Carpentry</span><div class="track"><i style="width:100%"></i></div><span class="v">280 / 280 h</span></div>
+        <div class="row"><span>Finishing</span><div class="track"><i style="width:100%"></i></div><span class="v">200 / 200 h</span></div>
+        <div class="row"><span>Wood</span><div class="track"><i style="width:100%"></i></div><span class="v">1400 / 1400 bd-ft</span></div>
+        <div class="row"><span>Machine</span><div class="track"><i class="slack" style="width:68.33%"></i></div><span class="v">102.5 / 150 h</span></div>
+        <div class="plan" aria-label="Units made per week">
+          <div><b>50.43</b><span>chairs</span></div>
+          <div><b>31.74</b><span>tables</span></div>
+          <div><b>23.70</b><span>bookshelves</span></div>
+          <div><b>5</b><span>desks</span></div>
+        </div>
+      </figure>
+    </div>
+
+    <div class="kfig">
+      <div class="k"><b>AED 14,239.13</b><span>best weekly profit (LP optimum)</span></div>
+      <div class="k"><b>AED 14,228</b><span>best whole-unit plan: 56, 30, 23, 5 (branch and bound)</span></div>
+      <div class="k"><b>37.83 AED/h</b><span>value of one more carpentry hour, valid from 217.5 to 303.75 h</span></div>
+      <div class="k"><b>16.52 AED</b><span>profit lost for each desk the contract forces us to make</span></div>
+    </div>
+
+    <div class="cols">
+      <div>
+        <h3>Why sensitivity analysis</h3>
+        <p>Real data is never exact: prices move, staff hours change, contracts get renegotiated. A single optimal plan says what to do today. Sensitivity analysis says how long that plan stays optimal and what each resource is worth.</p>
+        <p>For example, 10% more carpentry hours add AED 1,049.67 a week. That is slightly less than the shadow price predicts, because 308 h is past the top of its valid range.</p>
+      </div>
+      <div>
+        <h3>How to use it in a minute</h3>
+        <ol>
+          <li>Pick a what-if preset, such as "Carpentry +10%" or "No desk contract".</li>
+          <li>Read the profit cards and the short summary under them.</li>
+          <li>Check the shadow price table to see which resources are bottlenecks and over what range.</li>
+          <li>Sweep one parameter to see where the optimal basis changes (the kinks in the chart).</li>
+        </ol>
+      </div>
+      <div>
+        <h3>What runs underneath</h3>
+        <ul>
+          <li>A two-phase simplex method with Bland's rule against cycling, written from scratch. Python uses exact fractions; the dashboard runs a JavaScript version of the same solver.</li>
+          <li>Shadow prices, reduced costs, ranges, the dual problem and branch and bound for whole units.</li>
+          <li>Checked against brute force on 600 random LPs, a textbook example, and SciPy's HiGHS solver (300 of 300 agree).</li>
+        </ul>
+      </div>
+    </div>
+    <p class="lp-note">The workshop data is illustrative. The full formulation, every simplex tableau and the analysis are in the project report.</p>
+  </div>
+</section>
+<a class="lp-jump" href="#dashboard">The interactive dashboard starts here</a>
