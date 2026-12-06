@@ -2,16 +2,13 @@
 
 **Live dashboard:** https://production-planning-sensitivity.vercel.app
 
-Group: Mohammad Uzair Khan (2023A7PS0125U) and Tanay Sinha (2023A7PS0308U).
-Due on the LMS by Tuesday 8 December 2026, 11:59 PM, including the presentation.
-
 A four-product furniture workshop is modelled as an LP. It is solved with a two-phase simplex method written from scratch in exact fractions, with sensitivity analysis, the dual, and branch and bound. An offline HTML dashboard re-solves the model whenever an input changes.
 
-## What to submit
+## Main files
 | File | What it is |
 |---|---|
-| `report/Production-Planning-Sensitivity-Report.pdf` | The report. It follows the 12 required points; the appendices hold every tableau |
-| `slides/Production-Planning-Sensitivity.pptx` | 13-slide deck. Speaker notes say who presents each slide: Uzair 1-5 and 12-13, Tanay 6-11 |
+| `report/Production-Planning-Sensitivity-Report.pdf` | The full report; the appendices hold every simplex tableau |
+| `slides/Production-Planning-Sensitivity.pptx` | 13-slide summary deck |
 | `Sensitivity-Dashboard.html` | The dashboard. Open it in any browser; it works offline |
 | `notebook/Production_Planning_Sensitivity.ipynb` | The full study, run in Colab, including the SciPy HiGHS cross-check |
 
@@ -27,6 +24,7 @@ A four-product furniture workshop is modelled as an LP. It is solved with a two-
 | `solver/` | `lp.py`: two-phase simplex in exact fractions, sensitivity ranges, dual builder, branch and bound. `model.py`: the workshop data and model |
 | `dashboard/` | Dashboard page and its JavaScript solver (inlined into `Sensitivity-Dashboard.html` by `build_dashboard.py`) |
 | `hosted/` | The dashboard with a short explanation section on top, for sharing as a web page |
+| `site/` | The page deployed to Vercel (a copy of `hosted/index.html`) |
 | `results/` | `results.json` and the SVG charts used in the report |
 | `tests/` | Solver checks and the JavaScript-vs-Python comparison |
 

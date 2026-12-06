@@ -1,6 +1,6 @@
 """Build hosted/index.html: the landing section on top of the finished dashboard.
 
-The LMS file Sensitivity-Dashboard.html is only read, never changed.
+The standalone Sensitivity-Dashboard.html is only read, never changed.
 Run from the project root: python hosted/build_hosted.py
 """
 from pathlib import Path
