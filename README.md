@@ -1,5 +1,7 @@
 # MATH F212 Optimization: Project 26, Sensitivity Analysis Dashboard
 
+**Live dashboard:** https://production-planning-sensitivity.vercel.app
+
 Group: Mohammad Uzair Khan (2023A7PS0125U) and Tanay Sinha (2023A7PS0308U).
 Due on the LMS by Tuesday 8 December 2026, 11:59 PM, including the presentation.
 
