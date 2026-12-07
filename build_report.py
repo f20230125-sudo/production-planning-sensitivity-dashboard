@@ -12,7 +12,7 @@ ROOT = os.path.dirname(os.path.abspath(__file__))
 R = json.load(open(os.path.join(ROOT, "results", "results.json"), encoding="utf-8"))
 B = R["base"]
 P, RES = R["products"], R["resources"]
-# Group members. Add Tanay's ID number in the second entry when known.
+# Group members
 TEAM = [("Mohammad Uzair Khan", "2023A7PS0125U"), ("Tanay Sinha", "2023A7PS0308U")]
 TEAM_TEXT = " and ".join(f"{n} ({i})" if i else n for n, i in TEAM)
 EDGE = r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe"
@@ -271,128 +271,122 @@ code {{ font-family: Consolas, monospace; font-size: 9pt; background: #f3f3f3; p
 <p>Group: {TEAM_TEXT} · Course instructor: Prof. A. Somasundaram</p>
 </div>
 
-<div class="summary"><b>Summary</b>
-<ul>
-<li>A four-product furniture workshop is modelled as a linear program with 4 variables and 10 constraints (4 resources, 4 market limits, 2 signed contracts).</li>
-<li>The model is solved with a <b>two-phase simplex method written from scratch</b> in exact fractions. The same code computes shadow prices, reduced costs, ranges, the dual and a whole-number plan by branch and bound.</li>
-<li><b>Optimal plan:</b> {u(x["Chair"]["value"])} chairs, {u(x["Table"]["value"])} tables, {u(x["Bookshelf"]["value"])} bookshelves and {u(x["Desk"]["value"])} desks per week, for a profit of <b>AED {m2(z)}</b>. In whole units: {", ".join(u(INT["x"][p]["value"]) for p in P)}, AED {m2(INT["z"]["value"])}.</li>
-<li><b>Carpentry time is the main bottleneck</b> (shadow price AED {m2(carp["shadow_price"]["value"])} per hour, valid from {m2(carp["lower"]["value"])} to {m2(carp["upper"]["value"])} h). Finishing time and wood are also used up; machine time is not.</li>
-<li>The desk has the highest unit profit but is made only to meet its contract. A planner who makes the most profitable product first earns <b>{g_unit["gap_vs_integer_pct"]:.2f}% less</b> than the optimal whole-unit plan.</li>
-<li>Raising all labour by 10% (carpentry and finishing together) adds <b>AED {m2(s_all["dz"]["value"])}</b> a week; almost all of the gain comes from carpentry.</li>
-<li>An interactive dashboard (a single HTML file) re-solves the model whenever a price, cost, availability or demand changes.</li>
-</ul></div>
+<div class="summary"><b>Abstract</b>
+<p>We model a small furniture workshop that makes chairs, tables, bookshelves and desks as a linear program with 4 variables and 10 constraints (4 resources, 4 market limits and 2 contracts). We solve it with our own two-phase simplex code, which works in exact fractions and also gives the shadow prices, reduced costs, ranges, the dual and a whole-number plan using branch and bound. The optimal weekly plan is {u(x["Chair"]["value"])} chairs, {u(x["Table"]["value"])} tables, {u(x["Bookshelf"]["value"])} bookshelves and {u(x["Desk"]["value"])} desks, with a profit of AED {m2(z)}. In whole units the plan is {", ".join(u(INT["x"][p]["value"]) for p in P)} with a profit of AED {m2(INT["z"]["value"])}. Carpentry is the bottleneck: its shadow price is AED {m2(carp["shadow_price"]["value"])} per hour between {m2(carp["lower"]["value"])} and {m2(carp["upper"]["value"])} hours. Finishing time and wood are also fully used, but machine time is not. Increasing both kinds of labour by 10% raises profit by AED {m2(s_all["dz"]["value"])}, and almost all of that comes from carpentry. Making the product with the highest unit profit first (the desk) gives {g_unit["gap_vs_integer_pct"]:.2f}% less profit than the optimal whole-unit plan. For Project 26 we also built a dashboard, a single HTML file, where the user can change prices, resource costs, availabilities and demand, and the model is solved again immediately.</p></div>
 
-<h3>Where each project requirement is covered</h3>
+<h3>Where each requirement is covered</h3>
 {table(["Requirement (from the project list)", "Where"], cls="files", rows=[
     ["1. Problem statement", "Section 1"], ["2. Decision variables", "Section 2"], ["3. Objective function", "Section 3"],
     ["4. Constraints", "Section 4"], ["5. Mathematical formulation", "Section 5"],
-    ["6. Solution methodology and usage of software/tool", "Section 6 (6.5: why these algorithms)"],
-    ["7. Implementation", "Section 7, Appendix A (every tableau), dashboard (Figure 1)"],
-    ["8. Optimal solution", "Section 8 (with solver performance)"], ["9. Interpretation of the solution", "Section 9"],
+    ["6. Solution methodology and usage of software/tool", "Section 6 (6.5: why we chose these methods)"],
+    ["7. Implementation", "Section 7, Appendix A (all tableaus), dashboard (Figure 1)"],
+    ["8. Optimal solution", "Section 8 (with solver run times)"], ["9. Interpretation of the solution", "Section 9"],
     ["10. At least one what-if / sensitivity analysis", f"Section 10 ({len(R['scenarios'])} scenarios, 3 sweeps)"],
     ["11. Limitations", "Section 11"], ["12. Comparison with a non-optimal or alternative solution", "Section 12"],
-    ["Project 26: user can change product profit, resource availability, resource costs and demand", "Dashboard (Section 7, Figure 1); unit profit = price − resource cost, so changing a price changes the product's profit"],
-    ["Project 26: re-solve and show how the optimal solution changes", "Dashboard (base plan vs new plan, changed cells marked); Section 10"],
+    ["Project 26: user can change product profit, resource availability, resource costs and demand", "Dashboard (Section 7, Figure 1). Unit profit = price − resource cost, so changing a price changes the profit of that product"],
+    ["Project 26: re-solve and show how the optimal solution changes", "Dashboard (base plan and new plan side by side, changed values marked); Section 10"],
     ['Project 26 example: "labour availability increases by 10%"', "Section 10.1 (carpentry, finishing, and both)"],
     ['Project 26 example: "profit of Product A decreases"', "Section 10.2 (Product A = chair)"],
     ["Project 3: optimal quantities, maximum profit, bottleneck resource", "Sections 8 and 9.3"],
 ])}
 
 <h2>1. Problem statement</h2>
-<p>A small furniture workshop makes four products: chairs, tables, bookshelves and desks. Each week it has a fixed amount of four resources: carpentry hours, finishing hours, wood and machine hours. Each product uses the resources in different amounts, sells at a different price, and can only be sold up to a market limit. The workshop has signed two contracts that must be met: at least {d["min_demand"]["Table"]} tables for a hotel and at least {d["min_demand"]["Desk"]} desks for a school.</p>
-<p><b>Question.</b> How many units of each product should be made next week to maximise profit? Which resource limits profit most? How does the best plan change if a price, a resource cost, the amount of a resource or the demand changes?</p>
+<p>A small furniture workshop makes four products: chairs, tables, bookshelves and desks. Every week it has a fixed amount of four resources: carpentry hours, finishing hours, wood and machine hours. Each product uses these resources in different amounts, sells at a different price, and can only be sold up to a market limit. The workshop has also signed two contracts that it must meet: at least {d["min_demand"]["Table"]} tables for a hotel and at least {d["min_demand"]["Desk"]} desks for a school.</p>
+<p>We want to find how many units of each product to make next week so that profit is as large as possible, which resource limits profit the most, and how the best plan changes when a price, a resource cost, the amount of a resource or the demand changes.</p>
 {data_tbl}
 {res_tbl}
-<p class="note">All figures are illustrative values chosen for this project (in AED), not data from a real company. Resource costs are treated as variable costs: a resource is paid for only when it is used.</p>
+<p class="note">The figures (in AED) were chosen by us for this project and do not come from a real company. Resource costs are treated as variable costs, so a resource is only paid for when it is used.</p>
 
 <h2>2. Decision variables</h2>
-<p>x<sub>1</sub>, x<sub>2</sub>, x<sub>3</sub>, x<sub>4</sub> = number of <b>chairs, tables, bookshelves and desks</b> made in the week. In the LP they are continuous; Section 12 adds the requirement that they be whole numbers.</p>
+<p>Let x<sub>1</sub>, x<sub>2</sub>, x<sub>3</sub>, x<sub>4</sub> be the number of chairs, tables, bookshelves and desks made in one week. In the LP these can take fractional values; in Section 12 we also solve the version where they must be whole numbers.</p>
 
 <h2>3. Objective function</h2>
-<p>The profit of one unit is its selling price minus the cost of the resources it uses:</p>
+<p>The profit on one unit is its selling price minus the cost of the resources used to make it:</p>
 <p class="formula">p<sub>j</sub> = price<sub>j</sub> − Σ<sub>i</sub> a<sub>ij</sub> · cost<sub>i</sub></p>
 {profit_tbl}
-<p>Objective: <b>maximise Z = {lin(R["lp"]["c"])}</b> (AED per week). Building the profit from price and cost, rather than typing it in, is what lets the dashboard change prices and resource costs separately.</p>
+<p>So the objective is to <b>maximise Z = {lin(R["lp"]["c"])}</b> (AED per week). We calculate the unit profit from the price and the resource costs instead of entering it directly, so that in the dashboard a price and a resource cost can be changed separately.</p>
 
 <h2>4. Constraints</h2>
 <ul>
-<li><b>Resources (4):</b> the amount of each resource used by the plan cannot exceed what is available, Σ<sub>j</sub> a<sub>ij</sub> x<sub>j</sub> ≤ b<sub>i</sub>.</li>
-<li><b>Market limits (4):</b> x<sub>j</sub> ≤ market maximum for each product.</li>
-<li><b>Contracts (2):</b> x<sub>2</sub> ≥ {d["min_demand"]["Table"]} and x<sub>4</sub> ≥ {d["min_demand"]["Desk"]}. Because these are ≥ constraints, the origin is not feasible and the simplex method needs a Phase I to find a starting plan.</li>
-<li><b>Non-negativity:</b> x<sub>j</sub> ≥ 0.</li>
+<li>Resource constraints (4): the amount of each resource used cannot be more than what is available, Σ<sub>j</sub> a<sub>ij</sub> x<sub>j</sub> ≤ b<sub>i</sub>.</li>
+<li>Market limits (4): x<sub>j</sub> ≤ the market maximum for each product.</li>
+<li>Contracts (2): x<sub>2</sub> ≥ {d["min_demand"]["Table"]} and x<sub>4</sub> ≥ {d["min_demand"]["Desk"]}. Since these are ≥ constraints, x = 0 is not feasible, so the simplex method needs a Phase I to find a starting basic feasible solution.</li>
+<li>Non-negativity: x<sub>j</sub> ≥ 0.</li>
 </ul>
 
 <h2>5. Mathematical formulation</h2>
 {formulation}
-<p>In standard form, slack variables s<sub>1</sub>…s<sub>8</sub> are added to the ≤ rows, surplus variables e<sub>9</sub>, e<sub>10</sub> are subtracted from the two ≥ rows, and artificial variables a<sub>9</sub>, a<sub>10</sub> give those rows a starting basis. The tableau therefore has 16 columns and 10 rows.</p>
+<p>For the simplex method we add slack variables s<sub>1</sub>…s<sub>8</sub> to the ≤ rows, subtract surplus variables e<sub>9</sub>, e<sub>10</sub> from the two ≥ rows, and add artificial variables a<sub>9</sub>, a<sub>10</sub> to those two rows to get a starting basis. The tableau has 16 columns and 10 rows.</p>
 
-<h2>6. Solution methodology and software</h2>
+<h2>6. Solution methodology and software used</h2>
+<p><b>Software and tools.</b> The solver and the analysis are written in Python 3 using only the standard library (<code>fractions.Fraction</code> for exact arithmetic). The dashboard is an HTML page with the solver written again in JavaScript, so it runs in any browser without installing anything. The whole study is also in a Jupyter notebook, which we ran on Google Colab. SciPy (HiGHS) is used only in the notebook, to check our answers. The charts are drawn as SVG by our own script, and the report is generated from the same results file, so the numbers in the text are the ones the code produced.</p>
 <h3>6.1 Two-phase simplex method</h3>
-<p>The solver (<code>solver/lp.py</code>) is written in Python using <code>fractions.Fraction</code>, so every tableau entry is exact (for example 1160/23 rather than 50.434782…). No optimisation library is used by the solver.</p>
+<p>Our solver (<code>solver/lp.py</code>) uses <code>fractions.Fraction</code>, so every entry of the tableau is exact (for example 1160/23 instead of 50.434782…). It does not call any optimisation library. It works as follows:</p>
 <ul>
-<li><b>Phase I</b> maximises −(a<sub>9</sub> + a<sub>10</sub>). If the best value is below zero there is no feasible plan. Otherwise any artificial variable still in the basis at value 0 is pivoted out.</li>
-<li><b>Phase II</b> starts from that basis with the real unit profits.</li>
-<li><b>Entering variable:</b> most negative z<sub>j</sub> − c<sub>j</sub> (Dantzig's rule). <b>Leaving variable:</b> minimum ratio test, with ties going to the smallest variable index.</li>
-<li><b>Anti-cycling:</b> right after a degenerate pivot (step length 0), the entering rule switches to Bland's smallest-index rule until a pivot makes progress. The test suite includes Beale's example, which cycles under the plain Dantzig rule; the solver finishes it.</li>
-<li>The solver reports "infeasible" when Phase I ends with artificials above zero, and "unbounded" when the entering column has no positive entry.</li>
+<li>Phase I maximises −(a<sub>9</sub> + a<sub>10</sub>). If the best value is below zero there is no feasible plan. If an artificial variable is still in the basis at zero level, it is pivoted out.</li>
+<li>Phase II starts from this basis and uses the actual unit profits.</li>
+<li>The entering variable is the one with the most negative z<sub>j</sub> − c<sub>j</sub> (Dantzig's rule), and the leaving variable is chosen by the minimum ratio test. Ties go to the smallest variable index.</li>
+<li>To avoid cycling, after a degenerate pivot (step length 0) the solver switches to Bland's smallest-index rule until a pivot makes progress. We tested this on Beale's example, which cycles under the plain Dantzig rule; our solver finishes it.</li>
+<li>The solver returns "infeasible" if Phase I ends with an artificial variable above zero, and "unbounded" if the entering column has no positive entry.</li>
 </ul>
 <h3>6.2 Sensitivity analysis from the optimal basis</h3>
-<p>With B the optimal basis matrix and c<sub>B</sub> the profits of the basic variables:</p>
+<p>Let B be the optimal basis matrix and c<sub>B</sub> the profits of the basic variables. Then:</p>
 <ul>
-<li>Shadow prices (dual values): <b>y = c<sub>B</sub> B<sup>−1</sup></b>. y<sub>i</sub> is the change in optimal profit per unit increase of right-hand side b<sub>i</sub>.</li>
-<li>Reduced costs: <b>d<sub>j</sub> = c<sub>j</sub> − y A<sub>j</sub></b>. For a product not in the plan, −d<sub>j</sub> is how much its unit profit must rise before it enters.</li>
-<li>Right-hand-side range: the basic solution x<sub>B</sub> + Δ B<sup>−1</sup>e<sub>i</sub> must stay ≥ 0. The Δ values allowed give the interval in which y<sub>i</sub> stays valid.</li>
-<li>Objective-coefficient range for a basic variable in row r: every non-basic d<sub>k</sub> − Δ·(B<sup>−1</sup>A<sub>k</sub>)<sub>r</sub> must stay ≤ 0.</li>
+<li>Shadow prices (dual values) are <b>y = c<sub>B</sub> B<sup>−1</sup></b>. y<sub>i</sub> is the change in optimal profit when the right-hand side b<sub>i</sub> goes up by one unit.</li>
+<li>Reduced costs are <b>d<sub>j</sub> = c<sub>j</sub> − y A<sub>j</sub></b>. For a product that is not in the plan, −d<sub>j</sub> is how much its unit profit has to rise before it enters.</li>
+<li>Right-hand-side range: the basic solution x<sub>B</sub> + Δ B<sup>−1</sup>e<sub>i</sub> must stay ≥ 0. The values of Δ that satisfy this give the interval in which y<sub>i</sub> stays valid.</li>
+<li>Objective coefficient range for a basic variable in row r: every non-basic d<sub>k</sub> − Δ·(B<sup>−1</sup>A<sub>k</sub>)<sub>r</sub> must stay ≤ 0.</li>
 </ul>
 <h3>6.3 Duality, integer plan and dashboard</h3>
 <ul>
-<li><code>dual_of()</code> builds the dual LP automatically (min b·y, Aᵀy ≥ c, sign of y<sub>i</sub> set by the row type). It is solved with the same simplex code to check strong duality and complementary slackness.</li>
-<li><code>branch_and_bound()</code> finds the best whole-number plan. It searches depth-first, branches on the most fractional variable, and prunes nodes whose LP bound cannot beat the best plan found so far.</li>
-<li>The dashboard (<code>Sensitivity-Dashboard.html</code>) runs a JavaScript port of the same algorithm in the browser and re-solves after every change.</li>
+<li><code>dual_of()</code> writes down the dual LP automatically (min b·y, Aᵀy ≥ c, with the sign of each y<sub>i</sub> set by the row type). We solve it with the same simplex code to check strong duality and complementary slackness.</li>
+<li><code>branch_and_bound()</code> finds the best whole-number plan. It searches depth-first, branches on the variable whose value is most fractional, and drops any node whose LP bound cannot beat the best whole-number plan found so far.</li>
+<li>The dashboard (<code>Sensitivity-Dashboard.html</code>) runs the same algorithm in JavaScript in the browser and solves the model again after every change.</li>
 </ul>
-<h3>6.4 How the code was checked</h3>
+<h3>6.4 Testing</h3>
+<p>We checked the code in the following ways:</p>
 <ul>
-<li>On <b>600 random LPs</b> (mixed ≤, ≥ and = rows, negative right-hand sides, max and min), the simplex optimum equals the best corner point found by brute-force enumeration, in exact arithmetic. Infeasible cases are detected correctly.</li>
-<li>The Reddy Mikks textbook example (Taha) gives the published optimum, shadow prices (0.75, 0.5) and ranges.</li>
-<li>Shadow prices and ranges are checked on 288 random LPs by actually changing the data inside and outside the reported ranges and re-solving.</li>
+<li>On 600 random LPs (with ≤, ≥ and = rows, negative right-hand sides, both max and min), the simplex optimum was equal to the best corner point found by brute-force enumeration, in exact arithmetic. Infeasible cases were detected correctly.</li>
+<li>The Reddy Mikks example from Taha gives the same optimum, shadow prices (0.75, 0.5) and ranges as the textbook.</li>
+<li>On 288 random LPs we changed the data just inside and just outside each reported range and solved again, to confirm the shadow prices and ranges.</li>
 <li>Strong duality and complementary slackness hold on 222 random LPs.</li>
-<li>Branch and bound equals brute-force integer search on 103 LPs.</li>
-<li>The JavaScript port matches the Python solver on 501 LPs, including every shadow price and range.</li>
-<li>In Google Colab, the notebook compares the results with SciPy's HiGHS solver.</li>
+<li>Branch and bound gives the same answer as a brute-force integer search on 103 LPs.</li>
+<li>The JavaScript version gives the same results as the Python solver on 501 LPs, including all shadow prices and ranges.</li>
+<li>In Google Colab, the notebook compares our results with SciPy's HiGHS solver; all 300 random LPs in that test agree.</li>
 </ul>
 
-<h3>6.5 Why these algorithms</h3>
+<h3>6.5 Why we chose these methods</h3>
 <ul>
-<li><b>Simplex rather than a library call.</b> The model is a linear program with a few rows, which the simplex method solves exactly in a handful of pivots. Writing it ourselves shows every tableau and pivot (the course's learning outcome). It also gives the optimal basis B, from which all the sensitivity results come; a black-box solver only returns the numbers.</li>
-<li><b>Two-phase rather than Big-M.</b> The two ≥ contract rows need artificial variables. Phase I avoids choosing a "large enough" M and gives a clean infeasibility test (sum of artificials above zero), which the dashboard needs when a user sets an impossible contract.</li>
-<li><b>Exact fractions rather than floating point.</b> The tableaus print as exact values (1160/23), ties in the ratio test are detected exactly, and "binding" means exactly zero slack. The browser version uses floating point with a 10<sup>−9</sup> tolerance and is checked against the exact solver.</li>
-<li><b>Branch and bound for whole units</b>, because rounding the LP answer is feasible here but not optimal (Section 12). The model is small, so a depth-first search with LP bounds finishes quickly.</li>
+<li>Simplex instead of a library call. The model is small, so the simplex method solves it exactly in a few pivots. Writing it ourselves lets us show every tableau and pivot, and it gives us the optimal basis B, which all of the sensitivity results are calculated from. A library solver would only return the final numbers.</li>
+<li>Two-phase instead of Big-M. The two ≥ contract rows need artificial variables. With Phase I we do not have to choose a value for M, and we get a simple infeasibility test (the sum of the artificials stays above zero). The dashboard needs this when a user enters a contract that cannot be met.</li>
+<li>Exact fractions instead of floating point. The tableaus come out as exact values such as 1160/23, ties in the ratio test are found exactly, and a constraint counts as binding only when its slack is exactly zero. The browser version uses floating point with a tolerance of 10<sup>−9</sup>, and we compared it with the exact solver.</li>
+<li>Branch and bound for whole units. Rounding the LP answer down gives a feasible plan here, but not the best one (Section 12). Since the model is small, a depth-first search with LP bounds finishes quickly.</li>
 </ul>
 
 <h2>7. Implementation</h2>
-<p>The project is organised as follows:</p>
+<p>The code is split into these files:</p>
 <ul>
 <li><code>solver/lp.py</code>: simplex, sensitivity, dual, branch and bound.</li>
-<li><code>solver/model.py</code>: workshop data, model builder, heuristic plans, what-if helpers.</li>
-<li><code>analysis.py</code>: every number and chart in this report.</li>
-<li><code>tests/</code>: the checks listed above.</li>
+<li><code>solver/model.py</code>: workshop data, model builder, the simple rule-based plans and the what-if helpers.</li>
+<li><code>analysis.py</code>: computes every number and chart in this report.</li>
+<li><code>tests/</code>: the checks listed in 6.4.</li>
 <li><code>notebook/</code>: a Colab notebook that runs the whole study step by step.</li>
 <li><code>Sensitivity-Dashboard.html</code>: the interactive dashboard.</li>
 </ul>
-<p>The solver keeps a log of every tableau, so the method can be followed step by step. The base model needs {B["pivots"]} pivots: 2 in Phase I (Table and Desk enter to satisfy the contracts) and 5 in Phase II.</p>
+<p>The solver records every tableau, so the method can be followed step by step. For the base model it takes {B["pivots"]} pivots: 2 in Phase I, where Table and Desk enter to meet the contracts, and 5 in Phase II.</p>
 {pivot_summary}
-<p>All {sum(1 for s in R["steps"] if s["rows"])} tableaus, with the pivot element highlighted, the ratio test and the row operations, are in Appendix A. For example, in the first Phase I pivot {first_pivot_text}</p>
-<div class="fig">{dash_img}<p class="figcap">Figure 1. The dashboard. Inputs on the left. On the right: profit, the whole-unit plan, the bottleneck, a plain-language reading of the result, the plan with reduced costs and ranges, the constraints with shadow prices, parameter sweeps, and a comparison with simple rules.</p></div>
+<p>Appendix A has all {sum(1 for s in R["steps"] if s["rows"])} tableaus, with the pivot element highlighted, the ratio test and the row operations. As an example, in the first Phase I pivot {first_pivot_text}</p>
+<div class="fig">{dash_img}<p class="figcap">Figure 1. The dashboard. The inputs are on the left. The right side shows the profit, the whole-unit plan, the bottleneck resource, a short explanation of the result in words, the plan with reduced costs and ranges, the constraints with shadow prices, the parameter sweeps and a comparison with simple rules.</p></div>
 
 <h2>8. Optimal solution</h2>
 {plan_tbl}
 {use_tbl}
-<p>The workshop should make <b>{u(x["Chair"]["value"])} chairs, {u(x["Table"]["value"])} tables, {u(x["Bookshelf"]["value"])} bookshelves and {u(x["Desk"]["value"])} desks</b>, for a maximum weekly profit of <b>Z* = {B["z"]["exact"]} = AED {m2(z)}</b>. Since part units cannot be sold, the whole-unit plan from branch and bound is <b>{", ".join(f'{u(INT["x"][p]["value"])} {p.lower()}s' for p in P)}</b> with profit <b>AED {m2(INT["z"]["value"])}</b>. That is only {m2(z - INT["z"]["value"])} below the LP bound; {INT["nodes"]} LP relaxations were solved to prove it.</p>
+<p>The workshop should make <b>{u(x["Chair"]["value"])} chairs, {u(x["Table"]["value"])} tables, {u(x["Bookshelf"]["value"])} bookshelves and {u(x["Desk"]["value"])} desks</b>, for a maximum weekly profit of <b>Z* = {B["z"]["exact"]} = AED {m2(z)}</b>. Since part of a chair cannot be sold, we also found the whole-unit plan by branch and bound: <b>{", ".join(f'{u(INT["x"][p]["value"])} {p.lower()}s' for p in P)}</b>, with a profit of <b>AED {m2(INT["z"]["value"])}</b>. This is only {m2(z - INT["z"]["value"])} below the LP bound, and {INT["nodes"]} LP relaxations were solved to prove that it is optimal.</p>
 
-<p><b>Solver performance</b> (measured on a Windows laptop):</p>
+<p>Solver run times, measured on a Windows laptop:</p>
 <ul>
-<li><b>Python, exact fractions:</b> one full solve with sensitivity takes {PERF["python_lp_ms"]} ms; branch and bound takes {PERF["python_bb_ms"]:.0f} ms.</li>
-<li><b>Dashboard (JavaScript):</b> {PERF["js_lp_ms"]} ms per solve and {PERF["js_bb_ms"]} ms for branch and bound. Each 81-point sweep chart re-solves in a few milliseconds, so the dashboard updates while a slider is still moving.</li>
+<li>Python with exact fractions: {PERF["python_lp_ms"]} ms for one full solve including the sensitivity analysis, and {PERF["python_bb_ms"]:.0f} ms for branch and bound.</li>
+<li>Dashboard (JavaScript): {PERF["js_lp_ms"]} ms per solve and {PERF["js_bb_ms"]} ms for branch and bound. Each sweep chart has 81 points and is recalculated in a few milliseconds, so the dashboard updates while a slider is being moved.</li>
 </ul>
 
 <h2>9. Interpretation of the solution</h2>
@@ -400,85 +394,81 @@ code {{ font-family: Consolas, monospace; font-size: 9pt; background: #f3f3f3; p
 {var_tbl}
 <h3>9.2 Constraints: shadow prices and ranges</h3>
 {con_tbl}
-<h3>9.3 What the numbers mean for the workshop</h3>
-<ul>
-<li><b>Carpentry is the bottleneck.</b> Its shadow price is AED {m2(carp["shadow_price"]["value"])} per hour. This is on top of the 30 AED an hour already counted in the unit profits, so overtime carpentry is worth buying at up to 30 + {m2(carp["shadow_price"]["value"])} = <b>{m2(30 + carp["shadow_price"]["value"])} AED an hour</b>. The value holds between {m2(carp["lower"]["value"])} and {m2(carp["upper"]["value"])} hours.</li>
-<li><b>Finishing time and wood are also binding</b>, but each is worth less at the margin: AED {m2(C["Finishing hours"]["shadow_price"]["value"])} per finishing hour and AED {m2(C["Wood (board-ft)"]["shadow_price"]["value"])} per board-foot. The wood value is valid only up to {m2(C["Wood (board-ft)"]["upper"]["value"])} board-feet; beyond that, wood stops being scarce.</li>
-<li><b>Machine time has {u(C["Machine hours"]["slack"]["value"])} spare hours</b>, so its shadow price is 0. Buying more machine time adds nothing, and the workshop could lose up to {u(C["Machine hours"]["slack"]["value"])} hours without any effect.</li>
-<li><b>No market limit is binding.</b> The workshop is limited by its own capacity, not by demand, so marketing to sell more would not raise profit.</li>
-<li><b>The desk paradox.</b> The desk has the highest unit profit (AED {u(B["unit_profit"]["Desk"]["value"])}) but is made only to meet the contract. Per carpentry hour it earns the least: {", ".join(f"{p} {per_carp[p]:.2f}" for p in P)} AED per hour. Its unit profit would have to rise above <b>AED {m2(desk["upper"]["value"])}</b> (a price above AED {m2(s_dp["break_even_price"]["value"])}) before making more desks pays.</li>
-<li><b>The school contract has a cost.</b> Its shadow price is {m2(C["Contract Desk"]["shadow_price"]["value"])}: every desk the contract requires lowers profit by AED {m2(-C["Contract Desk"]["shadow_price"]["value"])}. The 5-desk contract costs {m2(-5 * C["Contract Desk"]["shadow_price"]["value"])} AED a week. That is useful when deciding whether to renew it, or what price to ask for extra desks.</li>
-<li>The table contract (≥ {d["min_demand"]["Table"]}) is not binding; the optimal plan already makes {u(x["Table"]["value"])} tables.</li>
-<li>The optimum is <b>non-degenerate</b> (every basic variable is positive), so the shadow prices are unique.</li>
-</ul>
+<h3>9.3 What the results mean for the workshop</h3>
+<p><b>Carpentry is the bottleneck.</b> Its shadow price is AED {m2(carp["shadow_price"]["value"])} per hour. This is on top of the 30 AED per hour that is already counted in the unit profits, so it is worth paying up to 30 + {m2(carp["shadow_price"]["value"])} = {m2(30 + carp["shadow_price"]["value"])} AED per hour for overtime carpentry. This value holds between {m2(carp["lower"]["value"])} and {m2(carp["upper"]["value"])} hours.</p>
+<p>Finishing time and wood are also binding, but one extra unit of each is worth less: AED {m2(C["Finishing hours"]["shadow_price"]["value"])} per finishing hour and AED {m2(C["Wood (board-ft)"]["shadow_price"]["value"])} per board-foot of wood. The wood value only holds up to {m2(C["Wood (board-ft)"]["upper"]["value"])} board-feet; above that, wood is no longer scarce.</p>
+<p>Machine time has {u(C["Machine hours"]["slack"]["value"])} spare hours, so its shadow price is zero. Buying more machine time would not add anything, and the workshop could lose up to {u(C["Machine hours"]["slack"]["value"])} hours without any effect on the plan. None of the market limits are binding either, so the workshop is limited by its own capacity and not by demand, and more marketing would not increase profit.</p>
+<p>The desk is an interesting case. It has the highest unit profit (AED {u(B["unit_profit"]["Desk"]["value"])}) but is only made to meet the contract, because it earns the least per carpentry hour: {", ".join(f"{p} {per_carp[p]:.2f}" for p in P)} AED per hour. Its unit profit would have to rise above AED {m2(desk["upper"]["value"])} (a selling price above AED {m2(s_dp["break_even_price"]["value"])}) before it pays to make more desks.</p>
+<p>The school contract also has a cost. Its shadow price is {m2(C["Contract Desk"]["shadow_price"]["value"])}, which means every desk the contract requires lowers profit by AED {m2(-C["Contract Desk"]["shadow_price"]["value"])}. The 5-desk contract therefore costs {m2(-5 * C["Contract Desk"]["shadow_price"]["value"])} AED a week, which is useful to know when deciding whether to renew it or what to charge for extra desks. The table contract (≥ {d["min_demand"]["Table"]}) is not binding, because the optimal plan already makes {u(x["Table"]["value"])} tables.</p>
+<p>The optimal solution is non-degenerate (all basic variables are positive), so the shadow prices are unique.</p>
 <h3>9.4 The dual problem</h3>
-<p>The dual has one variable per constraint and one constraint per product: minimise Σ b<sub>i</sub> y<sub>i</sub> subject to Σ<sub>i</sub> a<sub>ij</sub> y<sub>i</sub> ≥ p<sub>j</sub>. Here y<sub>i</sub> ≥ 0 for ≤ rows and y<sub>i</sub> ≤ 0 for the two ≥ contract rows. Read economically, the dual prices the workshop's resources and commitments so that no product earns more than the resources it uses are worth.</p>
-<p>Solved separately with the same simplex code, the dual optimum is <b>{D_["dual_z"]["exact"]} = AED {m2(D_["dual_z"]["value"])}</b>, equal to the primal optimum (strong duality). Its solution is identical to the shadow prices in 9.2. Complementary slackness holds on every row: each dual value or slack is zero. Every dual constraint is tight because all four products are basic.</p>
+<p>The dual has one variable for each constraint and one constraint for each product: minimise Σ b<sub>i</sub> y<sub>i</sub> subject to Σ<sub>i</sub> a<sub>ij</sub> y<sub>i</sub> ≥ p<sub>j</sub>, with y<sub>i</sub> ≥ 0 for the ≤ rows and y<sub>i</sub> ≤ 0 for the two ≥ contract rows. In economic terms, y<sub>i</sub> is the value of one unit of resource i, and each dual constraint says that the resources used by a product must be worth at least the profit it makes.</p>
+<p>We solved the dual separately with the same simplex code. Its optimum is <b>{D_["dual_z"]["exact"]} = AED {m2(D_["dual_z"]["value"])}</b>, the same as the primal optimum (strong duality), and the dual solution is exactly the set of shadow prices in 9.2. Complementary slackness holds in every row: either the dual value or the slack is zero. All the dual constraints are tight because all four products are in the basis.</p>
 {cs_tbl}
 {dc_tbl}
 
 <h2>10. What-if and sensitivity analysis</h2>
-<p>Each scenario changes one input from the base data and re-solves the full model.</p>
+<p>For each scenario we change one input from the base data and solve the full model again.</p>
 {sc_tbl}
 <h3>10.1 "What happens if labour availability increases by 10%?"</h3>
-<p>Carpentry goes from 280 to 308 hours and profit rises by <b>AED {m2(s1["dz"]["value"])}</b> to {m2(s1["z"]["value"])}. The shadow price predicts 28 × {m2(carp["shadow_price"]["value"])} = {m2(s1["shadow_prediction"]["value"])}. The real gain is slightly smaller because 308 h is past the top of the valid range ({m2(carp["upper"]["value"])} h). There the basis changes: wood stops being binding and the table market limit becomes binding (tables reach 40). Figure 2 shows profit against carpentry hours. It is piecewise linear and concave, and its slope (the shadow price of carpentry) falls in steps as each new limit is reached. The exact pieces, taken from the right-hand-side ranges, are: {seg_text(R["segments"]["carpentry"], "h")}.</p>
-<p>The workshop has two kinds of labour, carpentry and finishing, so the question can be read three ways:</p>
+<p>Increasing carpentry from 280 to 308 hours raises profit by <b>AED {m2(s1["dz"]["value"])}</b> to {m2(s1["z"]["value"])}. Using the shadow price we would predict 28 × {m2(carp["shadow_price"]["value"])} = {m2(s1["shadow_prediction"]["value"])}. The actual gain is a little smaller because 308 h is above the upper end of the valid range ({m2(carp["upper"]["value"])} h). At that point the basis changes: wood is no longer binding and the market limit for tables becomes binding (tables reach 40). Figure 2 plots profit against carpentry hours. The curve is piecewise linear and concave, and its slope (the shadow price of carpentry) drops each time another constraint becomes binding. The exact pieces, from the right-hand-side ranges, are: {seg_text(R["segments"]["carpentry"], "h")}.</p>
+<p>Since the workshop has two kinds of labour, carpentry and finishing, we looked at three versions of this question:</p>
 <ul>
-<li><b>Finishing only</b> (200 → 220 h): profit rises by just AED {m2(s_fin["dz"]["value"])}. Finishing is worth 8.91 per hour only up to {m2(C["Finishing hours"]["upper"]["value"])} h; beyond that, carpentry and wood are the limit.</li>
-<li><b>Carpentry only</b>: +AED {m2(s1["dz"]["value"])}, as above.</li>
-<li><b>Both labour pools</b>: +AED {m2(s_all["dz"]["value"])}, to {m2(s_all["z"]["value"])} ({m2(s_all["integer_z"]["value"])} in whole units). Chairs rise to their market limit of 100; carpentry and wood bind, and finishing now has spare hours.</li>
+<li>Finishing only (200 → 220 h): profit goes up by only AED {m2(s_fin["dz"]["value"])}. Finishing is worth 8.91 per hour only up to {m2(C["Finishing hours"]["upper"]["value"])} h; after that, carpentry and wood are the limit.</li>
+<li>Carpentry only: +AED {m2(s1["dz"]["value"])}, as above.</li>
+<li>Both: +AED {m2(s_all["dz"]["value"])}, to {m2(s_all["z"]["value"])} ({m2(s_all["integer_z"]["value"])} in whole units). Chairs go up to their market limit of 100, carpentry and wood are binding, and finishing now has spare hours.</li>
 </ul>
-<p>The lesson for the workshop: extra hours pay only where the bottleneck is. Hiring extra finishers alone would add little.</p>
-<div class="fig">{svg("carpentry_sweep.svg")}<p class="figcap">Figure 2. Optimal profit as carpentry hours change. Shaded: the range where the shadow price of 37.83 AED/h is valid. Each kink is a change of optimal basis.</p></div>
+<p>So extra hours only help where the bottleneck is. Hiring more finishers on their own would add very little.</p>
+<div class="fig">{svg("carpentry_sweep.svg")}<p class="figcap">Figure 2. Optimal profit as carpentry hours change. The shaded part is the range where the shadow price of 37.83 AED/h holds. Each kink is a change of optimal basis.</p></div>
 <h3>10.2 "What happens if the profit of Product A decreases?"</h3>
-<p>Product A is the chair. Its unit-profit range is {rng(V["Chair"]["lower"], V["Chair"]["upper"])}. A drop of 10 AED in the chair price (unit profit 74 → 64) is outside that range, so the mix changes: chairs fall to {u(s_ch["x"]["Chair"]["value"])}, tables rise to {u(s_ch["x"]["Table"]["value"])}, and profit falls by AED {m2(-s_ch["dz"]["value"])}. Figure 3 sweeps the chair price in 1-AED steps. {chair_sweep_text}</p>
-<div class="fig">{svg("chair_price_mix.svg")}<p class="figcap">Figure 3. The optimal number of each product as the chair price changes. The narrow chair-profit range (72.23 to 76.00) appears as the steep middle section.</p></div>
+<p>We take Product A to be the chair. Its unit-profit range is {rng(V["Chair"]["lower"], V["Chair"]["upper"])}. A 10 AED drop in the chair price (unit profit 74 → 64) goes outside this range, so the product mix changes: chairs drop to {u(s_ch["x"]["Chair"]["value"])}, tables go up to {u(s_ch["x"]["Table"]["value"])}, and profit falls by AED {m2(-s_ch["dz"]["value"])}. Figure 3 shows what happens as the chair price is varied in steps of 1 AED. {chair_sweep_text}</p>
+<div class="fig">{svg("chair_price_mix.svg")}<p class="figcap">Figure 3. Optimal quantity of each product as the chair price changes. The narrow range for the chair's unit profit (72.23 to 76.00) is the steep part in the middle.</p></div>
 <h3>10.3 Resource cost, demand and contract changes</h3>
 <ul>
-<li><b>Wood cost +25%</b> (6 → 7.5 AED per board-foot) lowers every unit profit, bookshelves most (22 bd-ft each). Profit falls by AED {m2(-s_wood["dz"]["value"])}, and chairs rise to their market limit of {u(s_wood["x"]["Chair"]["value"])}.</li>
-<li><b>Table demand falls to 25.</b> The plan already makes {u(x["Table"]["value"])} tables, so the cut binds. Profit drops only {m2(-s_tab["dz"]["value"])} AED because the freed capacity moves to other products.</li>
-<li><b>Desk contract removed:</b> profit +{m2(s_nod["dz"]["value"])} = 5 × {m2(-C["Contract Desk"]["shadow_price"]["value"])}, as the shadow price predicts. <b>Desk contract raised to 15:</b> profit −{m2(-s_d15["dz"]["value"])} = 10 × {m2(-C["Contract Desk"]["shadow_price"]["value"])}, with the basis unchanged (15 is inside the range 0 to {m2(C["Contract Desk"]["upper"]["value"])}). Figure 4 shows the full picture. The cost per extra contract desk rises in steps: {seg_text(R["segments"]["desk_contract"], "desks", neg=True)}.</li>
-<li><b>Machine hours 150 → 120:</b> no change in plan or profit, as the 47.5 h of slack predicts.</li>
-<li><b>Desk price {d["price"]["Desk"]} → {m2(s_dp["break_even_price"]["value"] + 5)}</b> (just above the computed break-even price of {m2(s_dp["break_even_price"]["value"])}): desks enter the plan ({u(s_dp["x"]["Desk"]["value"])} units), exactly as the objective range predicts.</li>
+<li>Wood cost +25% (6 → 7.5 AED per board-foot) lowers every unit profit, and bookshelves the most since they use 22 bd-ft each. Profit falls by AED {m2(-s_wood["dz"]["value"])}, and chairs go up to their market limit of {u(s_wood["x"]["Chair"]["value"])}.</li>
+<li>Table demand cut to 25. The optimal plan makes {u(x["Table"]["value"])} tables, so this new limit is binding. Profit only drops by {m2(-s_tab["dz"]["value"])} AED because the capacity that is freed is used for other products.</li>
+<li>Desk contract removed: profit rises by {m2(s_nod["dz"]["value"])} = 5 × {m2(-C["Contract Desk"]["shadow_price"]["value"])}, as the shadow price predicts. Desk contract raised to 15: profit falls by {m2(-s_d15["dz"]["value"])} = 10 × {m2(-C["Contract Desk"]["shadow_price"]["value"])}, and the basis does not change because 15 is inside the range 0 to {m2(C["Contract Desk"]["upper"]["value"])}. Figure 4 shows the whole curve. The cost of each extra contract desk goes up in steps: {seg_text(R["segments"]["desk_contract"], "desks", neg=True)}.</li>
+<li>Machine hours 150 → 120: the plan and the profit do not change, as expected from the 47.5 h of slack.</li>
+<li>Desk price {d["price"]["Desk"]} → {m2(s_dp["break_even_price"]["value"] + 5)} (just above the break-even price of {m2(s_dp["break_even_price"]["value"])} that we calculated): desks enter the plan ({u(s_dp["x"]["Desk"]["value"])} units), as the objective coefficient range predicts.</li>
 </ul>
 <div class="fig">{svg("desk_contract.svg")}<p class="figcap">Figure 4. Optimal profit against the number of desks the contract requires.</p></div>
 
 <h2>11. Limitations</h2>
 <ul>
-<li><b>Linearity.</b> Unit profits and resource use per unit are taken as constant. In practice, wood bought in bulk is cheaper and overtime is paid at a higher rate, which would need a non-linear or piecewise-linear model.</li>
-<li><b>Fractional plans.</b> The LP allows 50.43 chairs. Branch and bound gives the whole-number plan, but integer programs do not have shadow prices in the same sense, so the sensitivity results apply to the LP.</li>
-<li><b>Certainty.</b> Prices, times and demand are fixed numbers. The ranges show how far each can move before the plan changes, but not how likely that is. A stochastic or robust model would be the next step.</li>
-<li><b>One input at a time.</b> Each range assumes all other inputs stay fixed (no 100% rule is applied). Simultaneous changes need a re-solve, which the dashboard does instantly.</li>
-<li><b>Single period.</b> There is no inventory, set-up time or carry-over between weeks.</li>
-<li><b>Illustrative data.</b> The numbers were chosen to show the method; a real plan needs measured times and costs.</li>
+<li>Linearity: we assume that unit profits and the resource use per unit are constant. In practice wood bought in bulk is cheaper and overtime is paid at a higher rate, which would need a non-linear or piecewise-linear model.</li>
+<li>Fractional plans: the LP allows answers like 50.43 chairs. Branch and bound gives a whole-number plan, but integer programs do not have shadow prices in the same way, so our sensitivity results apply to the LP only.</li>
+<li>Certainty: prices, times and demand are taken as fixed. The ranges show how far each value can move before the plan changes, but not how likely such a change is. A stochastic or robust model would be needed for that.</li>
+<li>One change at a time: each range assumes that everything else stays the same (we did not apply the 100% rule). For several changes at once the model has to be solved again, which the dashboard does.</li>
+<li>Single period: we do not model inventory, set-up times or carry-over from one week to the next.</li>
+<li>Data: the numbers were chosen to demonstrate the method. A real plan would need measured times and costs.</li>
 </ul>
 
 <h2>12. Comparison with non-optimal and alternative solutions</h2>
-<p>Each rule below starts from the contract minimums, then makes as many whole units as fit, product by product.</p>
+<p>Each rule below first meets the contract minimums and then makes as many whole units as fit, one product at a time in the rule's order.</p>
 {cmp_tbl}
 <div class="fig">{svg("plan_comparison.svg")}<p class="figcap">Figure 5. Weekly profit of each plan. The highlighted bar is the best whole-unit plan.</p></div>
 <ul>
-<li><b>"Make the most profitable product first"</b> fills carpentry with desks (6 h each) and earns AED {m2(g_unit["profit"]["value"])}, which is <b>{g_unit["gap_vs_integer_pct"]:.2f}%</b> below the optimum, about AED {m2(INT["z"]["value"] - g_unit["profit"]["value"])} a week. Unit profit is the wrong measure when one resource is scarce; what matters is profit per unit of the bottleneck, and when three resources bind, only the LP weighs them correctly.</li>
-<li><b>"Highest margin first"</b> ({g_marg["gap_vs_integer_pct"]:.2f}% below) and <b>"same share of every demand limit"</b> ({share["gap_vs_integer_pct"]:.2f}% below) are better but still leave money on the table.</li>
-<li><b>Rounding the LP answer down</b> is feasible but loses {rd["gap_vs_integer_pct"]:.2f}% (AED {m2(INT["z"]["value"] - rd["profit"]["value"])}), because it leaves resources idle. Branch and bound finds a different whole-number mix (56 chairs instead of 50, 30 tables instead of 31) that uses the capacity better.</li>
+<li>"Make the product with the highest unit profit first" fills carpentry with desks (6 h each) and earns AED {m2(g_unit["profit"]["value"])}, which is <b>{g_unit["gap_vs_integer_pct"]:.2f}%</b> below the optimum, or about AED {m2(INT["z"]["value"] - g_unit["profit"]["value"])} a week. Unit profit is not the right thing to rank by when a resource is scarce; profit per unit of the bottleneck resource matters more, and when three resources are binding at the same time only the LP balances them properly.</li>
+<li>"Highest margin first" ({g_marg["gap_vs_integer_pct"]:.2f}% below) and "the same share of every demand limit" ({share["gap_vs_integer_pct"]:.2f}% below) do better, but are still not optimal.</li>
+<li>Rounding the LP solution down gives a feasible plan but loses {rd["gap_vs_integer_pct"]:.2f}% (AED {m2(INT["z"]["value"] - rd["profit"]["value"])}), because it leaves some resources unused. Branch and bound finds a different mix (56 chairs instead of 50, 30 tables instead of 31) that uses the capacity better.</li>
 </ul>
 
 <h2>13. Conclusion</h2>
-<p>The LP gives a clear plan and, more usefully, the information around it. Carpentry is the constraint worth relaxing, at up to about 67.83 AED per overtime hour. Machine time and extra marketing would add nothing. The desk contract costs 16.52 AED per desk. The plan is sensitive to the chair price (a range of only 72.23 to 76.00 in unit profit), so chair pricing deserves the closest watch. A dashboard that re-solves instantly turns these one-at-a-time ranges into a tool for exploring several changes at once.</p>
+<p>The LP gives the optimal plan, and the sensitivity analysis shows how stable that plan is and which changes are worth making. Carpentry is the resource worth adding, at up to about 67.83 AED per overtime hour, while more machine time or more marketing would add nothing. The desk contract costs 16.52 AED per desk. The plan is most sensitive to the chair price (the chair's unit profit can only move between 72.23 and 76.00 before the plan changes), so that is the price to watch most closely. The ranges only hold for one change at a time, so the dashboard, which solves the model again after every change, is useful for looking at several changes together.</p>
 
 <h2 class="pb">Appendix A. All simplex tableaus for the base model</h2>
-<p>Columns: decision variables, slacks s<sub>1</sub>–s<sub>8</sub>, surpluses e<sub>9</sub>, e<sub>10</sub>, artificials a<sub>9</sub>, a<sub>10</sub> (Phase I only). The bottom row is z<sub>j</sub> − c<sub>j</sub>; its last entry is the objective value (in Phase I, −(a<sub>9</sub> + a<sub>10</sub>)). The pivot element is highlighted. Artificial columns are dropped in Phase II.</p>
+<p>The columns are the decision variables, the slacks s<sub>1</sub>–s<sub>8</sub>, the surpluses e<sub>9</sub>, e<sub>10</sub> and the artificials a<sub>9</sub>, a<sub>10</sub> (Phase I only). The bottom row is z<sub>j</sub> − c<sub>j</sub>, and its last entry is the objective value (in Phase I this is −(a<sub>9</sub> + a<sub>10</sub>)). The pivot element is highlighted. The artificial columns are dropped in Phase II.</p>
 {all_tableaus}
 
 <h2>Appendix B. Branch and bound</h2>
-<p>{INT["nodes"]} nodes were solved: {sum(1 for n in INT["tree"] if "incumbent" in n["action"])} gave a new best whole-number plan, {sum(1 for n in INT["tree"] if "bound" in n["action"])} were pruned because their LP bound could not beat the best plan, and {sum(1 for n in INT["tree"] if "infeasible" in n["action"])} were infeasible. The root branches on {INT["tree"][0]["action"].replace("branch on ", "")}. The final plan, {", ".join(u(INT["x"][p]["value"]) for p in P)}, matches SciPy's MILP solver in the notebook.</p>
+<p>{INT["nodes"]} nodes were solved: {sum(1 for n in INT["tree"] if "incumbent" in n["action"])} gave a new best whole-number plan, {sum(1 for n in INT["tree"] if "bound" in n["action"])} were pruned because their LP bound could not beat the best plan found so far, and {sum(1 for n in INT["tree"] if "infeasible" in n["action"])} were infeasible. The first branch is on {INT["tree"][0]["action"].replace("branch on ", "")}. The final plan, {", ".join(u(INT["x"][p]["value"]) for p in P)}, is the same as the one found by SciPy's MILP solver in the notebook.</p>
 
 <h2>Appendix C. Files and how to run them</h2>
 {table(["File", "What it is"], cls="files", rows=[
     ["Sensitivity-Dashboard.html", "The dashboard. Open it in any browser; it works offline."],
     ["notebook/Production_Planning_Sensitivity.ipynb", "The full study, run top to bottom in Google Colab, including the SciPy check."],
     ["solver/lp.py, solver/model.py", "Simplex, sensitivity, dual and branch and bound; the workshop model."],
-    ["analysis.py, build_report.py", "Produce every number and chart in this report and the report itself."],
+    ["analysis.py, build_report.py", "Compute all the numbers and charts in this report, and build the report."],
     ["tests/test_lp.py, tests/test_js.cjs", "Run with <code>python tests/test_lp.py</code> and <code>node tests/test_js.cjs</code>."],
 ])}
 </body></html>"""
